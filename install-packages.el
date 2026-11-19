@@ -15,8 +15,7 @@
 (package-refresh-contents)
 
 (defvar my/linux-packages
-  '(evil evil-surround evil-commentary
-    web-mode markdown-mode yaml-mode json-mode typescript-mode
+  '(web-mode markdown-mode yaml-mode json-mode typescript-mode
     lua-mode rust-mode go-mode php-mode
     gdscript-mode glsl-mode wgsl-mode nasm-mode cuda-mode
     zig-mode nim-mode kotlin-mode dart-mode swift-mode groovy-mode scala-mode
@@ -29,7 +28,7 @@
     mermaid-mode plantuml-mode graphviz-dot-mode scad-mode janet-mode hy-mode
     cue-mode ahk-mode feature-mode raku-mode kdl-mode pkl-mode chapel-mode
     hare-mode basic-mode gemini-mode pov-mode sed-mode matlab-mode ess
-    rainbow-delimiters hl-todo highlight-numbers diff-hl corfu
+    rainbow-delimiters
     coffee-mode pug-mode haml-mode slim-mode d-mode crystal-mode
     solidity-mode svelte-mode vimrc-mode nginx-mode apache-mode
     thrift reason-mode rescript-mode lfe-mode ink-mode unison-mode
