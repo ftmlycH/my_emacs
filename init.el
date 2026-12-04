@@ -212,6 +212,40 @@
   (my/set-fg 'markdown-bold-face "#f8c762")
   (set-face-attribute 'markdown-italic-face nil :foreground "#779977" :italic t))
 
+;;; --- one font for Chinese text ---
+;; The GUI default font is Courier New, which has no Chinese glyphs, so Emacs
+;; fell back per character and mixed several CJK fonts in one sentence.  Pin
+;; every CJK range to a single family; the old wildcard entries stay behind it
+;; as fallback for glyphs this font lacks.
+(defconst my/cjk-font "Microsoft YaHei"
+  "Single font used for Chinese text.  Try \"SimSun\" for a serif look.")
+
+(defconst my/cjk-ranges
+  '((#x2014 . #x2014)    ; — em dash
+    (#x2026 . #x2026)    ; … ellipsis
+    (#x2018 . #x201D)    ; ‘’“” curly quotes, used in Chinese prose
+    (#x2E80 . #x2FFF)    ; CJK radicals
+    (#x3000 . #x303F)    ; CJK symbols and punctuation
+    (#x3100 . #x312F)    ; Bopomofo
+    (#x31C0 . #x31EF)    ; CJK strokes
+    (#x3200 . #x33FF)    ; enclosed CJK letters and months
+    (#x3400 . #x4DBF)    ; CJK extension A
+    (#x4E00 . #x9FFF)    ; CJK unified ideographs
+    (#xF900 . #xFAFF)    ; CJK compatibility ideographs
+    (#xFE30 . #xFE4F)    ; CJK compatibility forms
+    (#xFF00 . #xFFEF)    ; halfwidth and fullwidth forms
+    (#x20000 . #x2FA1F)) ; CJK extensions B-F and compatibility supplement
+  "Unicode ranges that must all use `my/cjk-font'.")
+
+(defun my/cjk-font-apply (&optional frame)
+  "Make every CJK range use `my/cjk-font' on FRAME's display."
+  (when (display-graphic-p frame)
+    (dolist (range my/cjk-ranges)
+      (set-fontset-font nil range my/cjk-font frame 'prepend))))
+
+(my/cjk-font-apply)
+(add-hook 'after-make-frame-functions #'my/cjk-font-apply)
+
 (defun my/lisp-rainbow ()
   "Give each nested Lisp delimiter its own color."
   (when (and (fboundp 'rainbow-delimiters-mode)
