@@ -2573,13 +2573,13 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 ;; back to the text color, which is what makes it look like L2~L3.
 (defconst my/palette
   '((fg            . "#FFFFFF")   ; ordinary text — also "no color"
-    (comment       . "#335566")   ; comments, doc comments (italic)
+    (comment       . "#881144")   ; comments, doc comments (italic)
     (string        . "#AA4477")   ; strings, inline code
     (keyword       . "#7799CC")   ; keywords, macros, builtins
     (function      . "#BB9955")   ; function and method names
     (type          . "#779977")   ; types, classes, HTML tags
-    (constant      . "#881144")   ; constants, booleans
-    (number        . "#881144")   ; numbers and literals
+    (constant      . "#335566")   ; constants, booleans
+    (number        . "#335566")   ; numbers and literals
     (warning       . "#F1B467")   ; the `warning' UI face
     (error         . "#E34671")   ; errors, font-lock-warning
     (success       . "#779977")
