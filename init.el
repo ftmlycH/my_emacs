@@ -274,26 +274,28 @@ FOLD means the mode matches keywords in either case, so ALL_CAPS is not safe."
                      name)
               (let ((color
                      (cond
-                      ((string-match-p "operator\\|-op\\'" name) "#FFFFFF")
-                      ((string-match-p "string" name) "#AA4477")
+                      ((string-match-p "operator\\|-op\\'" name) (my/color 'fg))
+                      ((string-match-p "string" name) (my/color 'string))
                       ((string-match-p "comment\\|\\bdoc\\b\\|line-number\\|interactive-output"
                                        name)
-                       "#335566")
-                      ((string-match-p "function\\|method" name) "#BB9955")
+                       (my/color 'comment))
+                      ((string-match-p "function\\|method" name) (my/color 'function))
                       ((string-match-p "tuareg-font-lock-error\\|tuareg-font-double-semicolon"
                                        name)
-                       "#E34671")
-                      ((string-match-p "extension-node\\|pragma\\|preprocessor" name) "#77DD77")
-                      ((string-match-p "fstar-universe" name) "#77BBDD")
+                       (my/color 'error))
+                      ((string-match-p "extension-node\\|pragma\\|preprocessor" name)
+                       (my/color 'fg))
+                      ((string-match-p "fstar-universe" name) (my/color 'type))
                       ((string-match-p "keyword\\|builtin\\|annotation\\|macro\\|governing\\|multistage\\|fstar-structure"
                                        name)
-                       "#FF8899")
-                      ((string-match-p "\\bnumber\\b" name) "#FFDD88")
-                      ((string-match-p "constant\\|boolean\\|constructor" name) "#779977")
-                      ((string-match-p "property\\|attribute\\|field" name) "#7777AA")
-                      ((string-match-p "bracket\\|delimiter\\|punctuation" name) "#FFFFFF")
-                      ((string-match-p "variable\\|parameter" name) "#7799CC")
-                      ((string-match-p "type\\|class" name) "#77BBDD"))))
+                       (my/color 'keyword))
+                      ((string-match-p "\\bnumber\\b" name) (my/color 'number))
+                      ((string-match-p "constant\\|boolean\\|constructor" name)
+                       (my/color 'constant))
+                      ((string-match-p "property\\|attribute\\|field" name) (my/color 'fg))
+                      ((string-match-p "bracket\\|delimiter\\|punctuation" name) (my/color 'fg))
+                      ((string-match-p "variable\\|parameter" name) (my/color 'fg))
+                      ((string-match-p "type\\|class" name) (my/color 'type)))))
                 ;; A face that already uses this palette keeps its color.
                 ;; Otherwise `class` in PHP would turn from keyword to type.
                 (when (and color
@@ -308,14 +310,18 @@ FOLD means the mode matches keywords in either case, so ALL_CAPS is not safe."
   (let ((fg (my/face-fg face)))
     (and (stringp fg) (string-equal (downcase fg) (downcase color)))))
 
+(defun my/recognized-hexes ()
+  "Colors that count as \"already in this palette\"; the text color does not."
+  (delete-dups
+   (mapcar (lambda (name) (downcase (my/color name)))
+           '(comment string keyword function type constant number
+             error warning success link link-visited heading strong))))
+
 (defun my/cursor-hex-p (face)
-  "Non-nil when FACE is already one of the Cursor colors."
+  "Non-nil when FACE already uses one of the palette colors."
   (let ((fg (my/face-fg face)))
     (and (stringp fg)
-         (member (downcase fg)
-                 '("#779977" "#bb9955" "#ffdd88" "#ff8899" "#7799cc"
-                   "#77dd77" "#7777aa" "#335566" "#aa4477" "#77bbdd"
-                   "#e34671" "#f8c762" "#88c0d0" "#81a1c1" "#87a6c4")))))
+         (member (downcase fg) (my/recognized-hexes)))))
 
 (defun my/cursor-fill ()
   "Paint tokens the major mode left bare, in Cursor's colors."
@@ -2561,10 +2567,10 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 (when (fboundp 'treesit-available-p)
   (setq-default treesit-font-lock-level 4))
 
-;;; --- colors: five hues, everything else plain -------------------------
-;; Syntax uses five colors.  Anything not listed here (numbers, constants,
-;; variables, properties, preprocessor, operators, brackets) falls back to
-;; the text color, which is what makes it look like L2~L3.
+;;; --- colors ----------------------------------------------------------
+;; Five hues for the syntax plus one for literals.  Anything not listed
+;; here (variables, properties, preprocessor, operators, brackets) falls
+;; back to the text color, which is what makes it look like L2~L3.
 (defconst my/palette
   '((fg            . "#FFFFFF")   ; ordinary text — also "no color"
     (comment       . "#779977")   ; comments, doc comments (italic)
@@ -2572,6 +2578,8 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (keyword       . "#7799CC")   ; keywords, macros, builtins
     (function      . "#BB9955")   ; function and method names
     (type          . "#335566")   ; types, classes, HTML tags
+    (constant      . "#881144")   ; constants, booleans
+    (number        . "#881144")   ; numbers and literals
     (warning       . "#F1B467")   ; the `warning' UI face
     (error         . "#E34671")   ; errors, font-lock-warning
     (success       . "#779977")
@@ -2609,8 +2617,8 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (font-lock-type-face . type)
     (font-lock-variable-name-face . fg)
     (font-lock-variable-use-face . fg)
-    (font-lock-constant-face . fg)
-    (font-lock-number-face . fg)
+    (font-lock-constant-face . constant)
+    (font-lock-number-face . number)
     (font-lock-preprocessor-face . fg)
     (font-lock-doc-markup-face . fg)
     (font-lock-property-name-face . fg)
@@ -2652,7 +2660,7 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (web-mode-function-name-face . function)
     (web-mode-type-face . type)
     (web-mode-comment-face . comment)
-    (web-mode-constant-face . fg)
+    (web-mode-constant-face . constant)
     (web-mode-variable-name-face . fg)
     (markdown-header-face . heading)
     (markdown-inline-code-face . string)
@@ -3019,17 +3027,19 @@ AMPL when .mod looks like a model, otherwise Modula-2."
   (insert "有的扩展名几种语言都在用，会先看文件内容再决定，例如 .m、.h、.v。\n")
 
   (my/help-heading "颜色")
-  (insert "只用五个颜色：\n\n")
+  (insert "只用这几个颜色：\n\n")
   (dolist (row '(("注释、文档注释" . comment)
                  ("字符串、行内代码" . string)
                  ("关键字、内置名字" . keyword)
                  ("函数、方法名" . function)
-                 ("类型、类、HTML 标签" . type)))
+                 ("类型、类、HTML 标签" . type)
+                 ("常量、布尔" . constant)
+                 ("数字" . number)))
     (insert (format "  %s%s%s\n"
                     (car row)
                     (make-string (max 2 (- 26 (string-width (car row)))) ?\s)
                     (my/color (cdr row)))))
-  (insert "\n其余（常量、数字、变量、属性、预处理、运算符、括号）用正文色，不单独上色。\n")
+  (insert "\n其余（变量、属性、预处理、运算符、括号）用正文色，不单独上色。\n")
   (insert "markdown 的标题和链接用关键字色，粗体用函数色。\n")
 
   (my/help-heading "缩进")
