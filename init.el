@@ -2561,100 +2561,189 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 (when (fboundp 'treesit-available-p)
   (setq-default treesit-font-lock-level 4))
 
-;;; --- colors ----------------------------------------------------------
+;;; --- colors: five hues, everything else plain -------------------------
+;; Syntax uses five colors.  Anything not listed here (numbers, constants,
+;; variables, properties, preprocessor, operators, brackets) falls back to
+;; the text color, which is what makes it look like L2~L3.
+(defconst my/palette
+  '((fg            . "#FFFFFF")   ; ordinary text — also "no color"
+    (comment       . "#779977")   ; comments, doc comments (italic)
+    (string        . "#AA4477")   ; strings, inline code
+    (keyword       . "#7799CC")   ; keywords, macros, builtins
+    (function      . "#BB9955")   ; function and method names
+    (type          . "#335566")   ; types, classes, HTML tags
+    (warning       . "#F1B467")   ; the `warning' UI face
+    (error         . "#E34671")   ; errors, font-lock-warning
+    (success       . "#779977")
+    (link          . "#7799CC")
+    (link-visited  . "#335566")
+    (heading       . "#7799CC")   ; markdown headings
+    (strong        . "#BB9955")   ; markdown bold
+    (ui-fg         . "#F0F0F0")   ; cursor, mode line, prompt
+    (ui-fg-dim     . "#9A9A9A")   ; inactive mode line, line numbers
+    (region-bg     . "#404040")   ; selection
+    (match-bg      . "#404040")   ; matching paren
+    (mismatch      . "#FF0000"))  ; unbalanced paren
+  "Semantic colors.  Change a value here to recolor everything.")
+
+(defun my/color (name)
+  "Hex value of the semantic color NAME."
+  (or (cdr (assq name my/palette))
+      (error "no such color: %s" name)))
+
 (defun my/set-fg (face color)
-  (when (facep face)
+  "Set FACE's foreground to COLOR when the face exists."
+  (when (and (symbolp face) (facep face))
     (set-face-attribute face nil :foreground color)))
 
-(set-face-attribute 'default nil :foreground "#FFFFFF")
-(set-face-attribute 'cursor nil :background "#F0F0F0")
-(set-cursor-color "#F0F0F0")
-(set-face-attribute 'region nil :background "#404040" :foreground 'unspecified)
-(set-face-attribute 'mode-line nil
-                    :foreground "#F0F0F0" :background 'unspecified
-                    :inverse-video nil :box nil)
-(set-face-attribute 'mode-line-inactive nil
-                    :foreground "#9A9A9A" :background 'unspecified
-                    :inverse-video nil :box nil)
-(set-face-attribute 'mode-line-buffer-id nil
-                    :foreground "#F0F0F0" :background 'unspecified
-                    :inverse-video nil :weight 'normal)
-(set-face-attribute 'fringe nil :background 'unspecified)
-(set-face-attribute 'minibuffer-prompt nil :foreground "#F0F0F0" :background 'unspecified)
-(set-face-attribute 'show-paren-match nil :background "#404040" :foreground 'unspecified :weight 'bold)
-(set-face-attribute 'show-paren-mismatch nil :foreground "#FF0000" :background 'unspecified)
-(set-face-attribute 'line-number nil
-                    :foreground "#9A9A9A" :background 'unspecified
-                    :italic nil :weight 'normal)
-(set-face-attribute 'line-number-current-line nil
-                    :foreground "#FFFFFF" :background 'unspecified
-                    :italic nil :weight 'normal)
-(set-face-attribute 'error nil :foreground "#E34671")
-(set-face-attribute 'warning nil :foreground "#F1B467")
-(set-face-attribute 'success nil :foreground "#779977")
-(set-face-attribute 'link nil :foreground "#81A1C1" :underline t)
-(set-face-attribute 'link-visited nil :foreground "#87A6C4" :underline t)
+(defconst my/face-colors
+  '((font-lock-comment-face . comment)
+    (font-lock-comment-delimiter-face . comment)
+    (font-lock-doc-face . comment)
+    (font-lock-string-face . string)
+    (font-lock-keyword-face . keyword)
+    (font-lock-builtin-face . keyword)
+    (font-lock-regexp-grouping-construct . keyword)
+    (font-lock-function-name-face . function)
+    (font-lock-function-call-face . function)
+    (font-lock-type-face . type)
+    (font-lock-variable-name-face . fg)
+    (font-lock-variable-use-face . fg)
+    (font-lock-constant-face . fg)
+    (font-lock-number-face . fg)
+    (font-lock-preprocessor-face . fg)
+    (font-lock-doc-markup-face . fg)
+    (font-lock-property-name-face . fg)
+    (font-lock-property-use-face . fg)
+    (font-lock-negation-char-face . fg)
+    (font-lock-escape-face . fg)
+    (font-lock-operator-face . fg)
+    (font-lock-bracket-face . fg)
+    (font-lock-delimiter-face . fg)
+    (font-lock-punctuation-face . fg)
+    (font-lock-misc-punctuation-face . fg)
+    (font-lock-regexp-face . fg)
+    (font-lock-regexp-grouping-backslash . fg)
+    (font-lock-warning-face . error))
+  "Syntax faces and the color each one takes.")
 
-(set-face-attribute 'font-lock-comment-face nil :foreground "#335566" :italic t)
-(set-face-attribute 'font-lock-comment-delimiter-face nil :foreground "#335566" :italic t)
-(set-face-attribute 'font-lock-doc-face nil :foreground "#335566" :italic t)
-(dolist (pair '((font-lock-string-face . "#AA4477")
-                (font-lock-keyword-face . "#FF8899")
-                (font-lock-builtin-face . "#FF8899")
-                (font-lock-function-name-face . "#BB9955")
-                (font-lock-variable-name-face . "#7799CC")
-                (font-lock-type-face . "#77BBDD")
-                (font-lock-constant-face . "#779977")
-                (font-lock-preprocessor-face . "#77DD77")
-                (font-lock-warning-face . "#E34671")
-                (font-lock-negation-char-face . "#FFFFFF")
-                (font-lock-number-face . "#FFDD88")
-                (font-lock-escape-face . "#FFFFFF")
-                (font-lock-property-name-face . "#7777AA")
-                (font-lock-property-use-face . "#7777AA")
-                (font-lock-operator-face . "#FFFFFF")
-                (font-lock-bracket-face . "#FFFFFF")
-                (font-lock-delimiter-face . "#FFFFFF")
-                (font-lock-punctuation-face . "#FFFFFF")
-                (font-lock-misc-punctuation-face . "#FFFFFF")
-                (font-lock-regexp-face . "#FFFFFF")
-                (font-lock-regexp-grouping-backslash . "#FFFFFF")
-                (font-lock-regexp-grouping-construct . "#FF8899")
-                (font-lock-doc-markup-face . "#77DD77")
-                (c-annotation-face . "#BB9955")))
-  (my/set-fg (car pair) (cdr pair)))
-(with-eval-after-load 'cc-mode
-  (my/set-fg 'c-annotation-face "#BB9955"))
-(with-eval-after-load 'php-mode
-  (dolist (face '(php-operator php-assignment-op php-comparison-op
-                  php-logical-op php-arithmetic-op php-inc-dec-op
-                  php-string-op php-object-op php-pipe-op
-                  php-paamayim-nekudotayim))
-    (my/set-fg face "#FFFFFF"))
-  (dolist (face '(php-function-call-traditional php-method-call-traditional
-                  php-static-method-call-traditional))
-    (my/set-fg face "#BB9955"))
-  (my/set-fg 'php-variable-sigil "#7799CC")
-  (my/set-fg 'php-property-name "#7777AA"))
-(with-eval-after-load 'web-mode
-  (my/set-fg 'web-mode-html-tag-face "#77BBDD")
-  (my/set-fg 'web-mode-html-attr-name-face "#7777AA")
-  (my/set-fg 'web-mode-html-attr-value-face "#AA4477")
-  (my/set-fg 'web-mode-keyword-face "#FF8899")
-  (my/set-fg 'web-mode-string-face "#AA4477")
-  (my/set-fg 'web-mode-function-name-face "#BB9955")
-  (my/set-fg 'web-mode-type-face "#77BBDD")
-  (set-face-attribute 'web-mode-comment-face nil :foreground "#335566" :italic t)
-  (my/set-fg 'web-mode-constant-face "#779977")
-  (my/set-fg 'web-mode-variable-name-face "#7799CC"))
-(with-eval-after-load 'markdown-mode
-  (my/set-fg 'markdown-header-face "#88C0D0")
-  (my/set-fg 'markdown-inline-code-face "#AA4477")
-  (my/set-fg 'markdown-code-face "#AA4477")
-  (my/set-fg 'markdown-link-face "#779977")
-  (my/set-fg 'markdown-url-face "#7777AA")
-  (my/set-fg 'markdown-bold-face "#f8c762")
-  (set-face-attribute 'markdown-italic-face nil :foreground "#779977" :italic t))
+(defconst my/lang-face-colors
+  '((c-annotation-face . function)
+    (php-operator . fg)
+    (php-assignment-op . fg)
+    (php-comparison-op . fg)
+    (php-logical-op . fg)
+    (php-arithmetic-op . fg)
+    (php-inc-dec-op . fg)
+    (php-string-op . fg)
+    (php-object-op . fg)
+    (php-pipe-op . fg)
+    (php-paamayim-nekudotayim . fg)
+    (php-function-call-traditional . function)
+    (php-method-call-traditional . function)
+    (php-static-method-call-traditional . function)
+    (php-variable-sigil . fg)
+    (php-property-name . fg)
+    (web-mode-html-tag-face . type)
+    (web-mode-html-attr-name-face . fg)
+    (web-mode-html-attr-value-face . string)
+    (web-mode-keyword-face . keyword)
+    (web-mode-string-face . string)
+    (web-mode-function-name-face . function)
+    (web-mode-type-face . type)
+    (web-mode-comment-face . comment)
+    (web-mode-constant-face . fg)
+    (web-mode-variable-name-face . fg)
+    (markdown-header-face . heading)
+    (markdown-inline-code-face . string)
+    (markdown-code-face . string)
+    (markdown-link-face . keyword)
+    (markdown-url-face . fg)
+    (markdown-bold-face . strong)
+    (markdown-italic-face . keyword))
+  "Faces defined by language packages; skipped until the package loads.")
+
+(defconst my/italic-faces
+  '(font-lock-comment-face
+    font-lock-comment-delimiter-face
+    font-lock-doc-face
+    web-mode-comment-face
+    markdown-italic-face)
+  "Faces that are also italic.")
+
+(defun my/paint-lang-faces ()
+  "Paint the faces that language packages define."
+  (dolist (cell my/lang-face-colors)
+    (my/set-fg (car cell) (my/color (cdr cell))))
+  (dolist (face my/italic-faces)
+    (when (facep face)
+      (set-face-attribute face nil :italic t))))
+
+(defun my/apply-palette ()
+  "Apply `my/palette' to every face."
+  (dolist (cell my/face-colors)
+    (my/set-fg (car cell) (my/color (cdr cell))))
+  (my/paint-lang-faces)
+  (my/set-fg 'default (my/color 'fg))
+  (when (facep 'cursor)
+    (set-face-attribute 'cursor nil :background (my/color 'ui-fg)))
+  (set-cursor-color (my/color 'ui-fg))
+  (when (facep 'region)
+    (set-face-attribute 'region nil :background (my/color 'region-bg)
+                        :foreground 'unspecified))
+  (when (facep 'mode-line)
+    (set-face-attribute 'mode-line nil :foreground (my/color 'ui-fg)
+                        :background 'unspecified :inverse-video nil :box nil))
+  (when (facep 'mode-line-inactive)
+    (set-face-attribute 'mode-line-inactive nil :foreground (my/color 'ui-fg-dim)
+                        :background 'unspecified :inverse-video nil :box nil))
+  (when (facep 'mode-line-buffer-id)
+    (set-face-attribute 'mode-line-buffer-id nil :foreground (my/color 'ui-fg)
+                        :background 'unspecified :inverse-video nil :weight 'normal))
+  (when (facep 'fringe)
+    (set-face-attribute 'fringe nil :background 'unspecified))
+  (when (facep 'minibuffer-prompt)
+    (set-face-attribute 'minibuffer-prompt nil :foreground (my/color 'ui-fg)
+                        :background 'unspecified))
+  (when (facep 'show-paren-match)
+    (set-face-attribute 'show-paren-match nil :background (my/color 'match-bg)
+                        :foreground 'unspecified :weight 'bold))
+  (when (facep 'show-paren-mismatch)
+    (set-face-attribute 'show-paren-mismatch nil :foreground (my/color 'mismatch)
+                        :background 'unspecified))
+  (when (facep 'line-number)
+    (set-face-attribute 'line-number nil :foreground (my/color 'ui-fg-dim)
+                        :background 'unspecified :italic nil :weight 'normal))
+  (when (facep 'line-number-current-line)
+    (set-face-attribute 'line-number-current-line nil :foreground (my/color 'fg)
+                        :background 'unspecified :italic nil :weight 'normal))
+  (when (facep 'error)
+    (set-face-attribute 'error nil :foreground (my/color 'error)))
+  (when (facep 'warning)
+    (set-face-attribute 'warning nil :foreground (my/color 'warning)))
+  (when (facep 'success)
+    (set-face-attribute 'success nil :foreground (my/color 'success)))
+  (when (facep 'link)
+    (set-face-attribute 'link nil :foreground (my/color 'link) :underline t))
+  (when (facep 'link-visited)
+    (set-face-attribute 'link-visited nil :foreground (my/color 'link-visited)
+                        :underline t)))
+
+(defun my/reload-palette ()
+  "Re-apply `my/palette' and repaint the buffers that are already open."
+  (interactive)
+  (my/apply-palette)
+  (dolist (buf (buffer-list))
+    (with-current-buffer buf
+      (when (bound-and-true-p font-lock-mode)
+        (font-lock-flush)))))
+
+(with-eval-after-load 'cc-mode (my/paint-lang-faces))
+(with-eval-after-load 'php-mode (my/paint-lang-faces))
+(with-eval-after-load 'web-mode (my/paint-lang-faces))
+(with-eval-after-load 'markdown-mode (my/paint-lang-faces))
+
+(my/apply-palette)
 
 (defun my/lisp-rainbow ()
   "Give each nested Lisp delimiter its own color."
@@ -2671,7 +2760,7 @@ AMPL when .mod looks like a model, otherwise Modula-2."
   (add-hook hook #'my/lisp-rainbow))
 
 (defconst my/lisp-rainbow-colors
-  '("#FF5FAF" "#FF8700" "#FFD700" "#5FFF5F" "#5F87FF" "#5F5FFF" "#AF5FFF"))
+  '("#7799CC" "#BB9955" "#AA4477" "#779977"))
 
 (defun my/lisp-rainbow-apply ()
   (setq rainbow-delimiters-max-face-count (length my/lisp-rainbow-colors)
@@ -2689,7 +2778,7 @@ AMPL when .mod looks like a model, otherwise Modula-2."
                   rainbow-delimiters-mismatched-face
                   show-paren-mismatch))
     (when (facep face)
-      (set-face-attribute face nil :foreground "#FF0000"))))
+      (set-face-attribute face nil :foreground (my/color 'mismatch)))))
 
 (when (require 'rainbow-delimiters nil t)
   (my/lisp-rainbow-apply)
@@ -2930,20 +3019,18 @@ AMPL when .mod looks like a model, otherwise Modula-2."
   (insert "有的扩展名几种语言都在用，会先看文件内容再决定，例如 .m、.h、.v。\n")
 
   (my/help-heading "颜色")
-  (insert "  关键字、内置名字          #FF8899\n")
-  (insert "  函数                      #BB9955\n")
-  (insert "  字符串                    #AA4477\n")
-  (insert "  数字                      #FFDD88\n")
-  (insert "  常量                      #779977\n")
-  (insert "  变量                      #7799CC\n")
-  (insert "  类型                      #77BBDD\n")
-  (insert "  属性                      #7777AA\n")
-  (insert "  注释                      #335566\n")
-  (insert "  预处理                    #77DD77\n")
-  (insert "  括号、普通文字            #FFFFFF\n")
-  (insert "  运算符                    #FFFFFF\n")
-  (insert "\n字符串和注释里面的数字、关键字保持字符串和注释的颜色。\n")
-  (insert "终端背景是透的，不另铺一层底色。\n")
+  (insert "只用五个颜色：\n\n")
+  (dolist (row '(("注释、文档注释" . comment)
+                 ("字符串、行内代码" . string)
+                 ("关键字、内置名字" . keyword)
+                 ("函数、方法名" . function)
+                 ("类型、类、HTML 标签" . type)))
+    (insert (format "  %s%s%s\n"
+                    (car row)
+                    (make-string (max 2 (- 26 (string-width (car row)))) ?\s)
+                    (my/color (cdr row)))))
+  (insert "\n其余（常量、数字、变量、属性、预处理、运算符、括号）用正文色，不单独上色。\n")
+  (insert "markdown 的标题和链接用关键字色，粗体用函数色。\n")
 
   (my/help-heading "缩进")
   (insert "写代码时，回车会换到下一行，并按当前语言缩进。\n")

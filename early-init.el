@@ -29,7 +29,13 @@
   (setq package-quickstart-file
         (expand-file-name "package-quickstart.el" my/cache-dir))
   (when (fboundp 'startup-redirect-eln-cache)
-    (startup-redirect-eln-cache (expand-file-name "eln-cache/" my/cache-dir))))
+    (startup-redirect-eln-cache (expand-file-name "eln-cache/" my/cache-dir)))
+  ;; The crash-recovery list Emacs rewrites at every exit.
+  (let ((dir (expand-file-name "auto-save-list/" my/cache-dir)))
+    (when (or (file-directory-p dir)
+              (progn (ignore-errors (make-directory dir t))
+                     (file-directory-p dir)))
+      (setq auto-save-list-file-prefix (expand-file-name ".saves-" dir)))))
 
 (defun my/early-restore-runtime ()
   "Restore GC settings and file-name handlers after startup."
