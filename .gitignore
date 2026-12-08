@@ -1,9 +1,6 @@
-autosave/
-backups/
-auto-save-list/
-eln-cache/
+# 运行时生成物（native-comp 缓存与 quickstart 已重定向到 ~/.cache/emacs）
+*.elc
+
+# 包与语法库：运行必需，随仓库保存
+elpa/
 tree-sitter/
-transient/
-history
-recentf
-places

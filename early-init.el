@@ -1,5 +1,5 @@
 ;;; -*- lexical-binding: t; coding: utf-8 -*-
-;;; Native Emacs. Keep the terminal background transparent.
+;;; Native Emacs: startup performance, and keeping generated files out.
 
 (defvar my/--file-name-handler-alist file-name-handler-alist)
 (setq gc-cons-threshold most-positive-fixnum
@@ -13,16 +13,26 @@
       frame-resize-pixelwise t
       read-process-output-max (* 1024 1024))
 
-;; TTY init runs before init.el. Do not query OSC 11 and do not copy the
-;; terminal palette onto cells — that paints an opaque black over xfce4-terminal.
-;; Do not set frame background-color; an unknown name becomes solid black.
-;; modifyOtherKeys only. getSelection/setSelection query the terminal and
-;; wait for an answer xfce4-terminal does not send, which freezes a key.
+;; modifyOtherKeys only: the selection queries wait for an answer that
+;; some terminals never send.
 (setq xterm-extra-capabilities '(modifyOtherKeys)
       inhibit-default-init t)
-(advice-add 'xterm--maybe-update-default-face :override #'ignore)
+
+;;; --- generated files live in ~/.cache/emacs --------------------------
+;; So ~/.emacs.d holds nothing but the configuration itself.
+(defvar my/cache-dir
+  (expand-file-name "emacs/" (or (getenv "XDG_CACHE_HOME") "~/.cache/")))
+
+(when (or (file-directory-p my/cache-dir)
+          (progn (ignore-errors (make-directory my/cache-dir t))
+                 (file-directory-p my/cache-dir)))
+  (setq package-quickstart-file
+        (expand-file-name "package-quickstart.el" my/cache-dir))
+  (when (fboundp 'startup-redirect-eln-cache)
+    (startup-redirect-eln-cache (expand-file-name "eln-cache/" my/cache-dir))))
 
 (defun my/early-restore-runtime ()
+  "Restore GC settings and file-name handlers after startup."
   (setq gc-cons-threshold (* 128 1024 1024)
         gc-cons-percentage 0.2)
   (when (boundp 'my/--file-name-handler-alist)
