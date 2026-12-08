@@ -2580,7 +2580,6 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (type          . "#779977")   ; types, classes, HTML tags
     (constant      . "#335566")   ; constants, booleans
     (number        . "#335566")   ; numbers and literals
-    (variable      . "#779977")   ; variables, parameters
     (warning       . "#F1B467")   ; the `warning' UI face
     (error         . "#E34671")   ; errors, font-lock-warning
     (success       . "#779977")
@@ -2616,8 +2615,8 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (font-lock-function-name-face . function)
     (font-lock-function-call-face . function)
     (font-lock-type-face . type)
-    (font-lock-variable-name-face . variable)
-    (font-lock-variable-use-face . variable)
+    (font-lock-variable-name-face . fg)
+    (font-lock-variable-use-face . fg)
     (font-lock-constant-face . constant)
     (font-lock-number-face . number)
     (font-lock-preprocessor-face . fg)
@@ -3049,7 +3048,7 @@ AMPL when .mod looks like a model, otherwise Modula-2."
                     (car row)
                     (make-string (max 2 (- 26 (string-width (car row)))) ?\s)
                     (my/color (cdr row)))))
-  (insert "\n变量用类型色但不加粗；属性、预处理、运算符、括号用正文色。\n")
+  (insert "\n其余（变量、属性、预处理、运算符、括号）用正文色，不单独上色。\n")
   (insert "markdown 的标题和链接用关键字色，粗体用函数色。\n")
 
   (my/help-heading "缩进")
