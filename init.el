@@ -2580,6 +2580,7 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (type          . "#779977")   ; types, classes, HTML tags
     (constant      . "#335566")   ; constants, booleans
     (number        . "#335566")   ; numbers and literals
+    (variable      . "#779977")   ; variables, parameters
     (warning       . "#F1B467")   ; the `warning' UI face
     (error         . "#E34671")   ; errors, font-lock-warning
     (success       . "#779977")
@@ -2615,8 +2616,8 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     (font-lock-function-name-face . function)
     (font-lock-function-call-face . function)
     (font-lock-type-face . type)
-    (font-lock-variable-name-face . fg)
-    (font-lock-variable-use-face . fg)
+    (font-lock-variable-name-face . variable)
+    (font-lock-variable-use-face . variable)
     (font-lock-constant-face . constant)
     (font-lock-number-face . number)
     (font-lock-preprocessor-face . fg)
@@ -2679,13 +2680,22 @@ AMPL when .mod looks like a model, otherwise Modula-2."
     markdown-italic-face)
   "Faces that are also italic.")
 
+(defconst my/bold-faces
+  '(font-lock-type-face
+    web-mode-html-tag-face
+    web-mode-type-face)
+  "Faces that are also bold.")
+
 (defun my/paint-lang-faces ()
   "Paint the faces that language packages define."
   (dolist (cell my/lang-face-colors)
     (my/set-fg (car cell) (my/color (cdr cell))))
   (dolist (face my/italic-faces)
     (when (facep face)
-      (set-face-attribute face nil :italic t))))
+      (set-face-attribute face nil :italic t)))
+  (dolist (face my/bold-faces)
+    (when (facep face)
+      (set-face-attribute face nil :weight 'bold))))
 
 (defun my/apply-palette ()
   "Apply `my/palette' to every face."
@@ -3032,14 +3042,14 @@ AMPL when .mod looks like a model, otherwise Modula-2."
                  ("字符串、行内代码" . string)
                  ("关键字、内置名字" . keyword)
                  ("函数、方法名" . function)
-                 ("类型、类、HTML 标签" . type)
+                 ("类型、类、HTML 标签（粗体）" . type)
                  ("常量、布尔" . constant)
                  ("数字" . number)))
     (insert (format "  %s%s%s\n"
                     (car row)
                     (make-string (max 2 (- 26 (string-width (car row)))) ?\s)
                     (my/color (cdr row)))))
-  (insert "\n其余（变量、属性、预处理、运算符、括号）用正文色，不单独上色。\n")
+  (insert "\n变量用类型色但不加粗；属性、预处理、运算符、括号用正文色。\n")
   (insert "markdown 的标题和链接用关键字色，粗体用函数色。\n")
 
   (my/help-heading "缩进")
