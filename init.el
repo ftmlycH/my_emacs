@@ -2762,6 +2762,13 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 
 (my/apply-palette)
 
+;;; --- GUI frames: terminal look ----------------------------------------
+;; Transparency is done by picom (see ~/.config/picom/picom.conf), which
+;; applies the same 80% window opacity as to xterm.  Emacs only has to stop
+;; painting a white background, so give every GUI frame a black one.
+(add-to-list 'default-frame-alist '(background-color . "#000000"))
+(add-to-list 'default-frame-alist '(foreground-color . "#FFFFFF"))
+
 (defun my/lisp-rainbow ()
   "Give each nested Lisp delimiter its own color."
   (when (and (fboundp 'rainbow-delimiters-mode)
