@@ -3010,20 +3010,22 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (interactive "@e")
   (let ((frame (window-frame (posn-window (event-start event))))
         (done nil))
-    (my/sb--goto-row frame (my/sb--row event))
-    (track-mouse
-      (while (not done)
-        (let ((ev (read-event)))
-          (cond ((mouse-movement-p ev)
-                 (my/sb--goto-row frame (my/sb--row ev)))
-                ((memq (car-safe ev) '(mouse-1 mouse-2 mouse-3))
-                 (setq done t))
-                ((eq ev ?\C-g)
-                 (setq done t))))))
-    ;; Pressing on the bar selects its window; hand focus back to the text.
-    (let ((main (my/sb--main-window frame)))
-      (when (window-live-p main)
-        (select-window main)))))
+    (unwind-protect
+        (progn
+          (my/sb--goto-row frame (my/sb--row event))
+          (track-mouse
+            (while (not done)
+              (let ((ev (read-event)))
+                (cond ((mouse-movement-p ev)
+                       (my/sb--goto-row frame (my/sb--row ev)))
+                      ((memq (car-safe ev) '(mouse-1 mouse-2 mouse-3))
+                       (setq done t))
+                      ((eq ev ?\C-g)
+                       (setq done t)))))))
+      ;; Clicking the bar selects its window; always hand the keyboard back.
+      (let ((main (my/sb--main-window frame)))
+        (when (window-live-p main)
+          (select-window main))))))
 
 (defun my/sb-enable (&optional frame)
   "Create the character scroll bar in FRAME."
@@ -3047,6 +3049,7 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
             (set-window-margins bar 0 0)
             (set-window-parameter bar 'window-side 'right)
             (set-window-parameter bar 'window-slot 99)
+            (set-window-parameter bar 'no-other-window t)
             (set-window-parameter bar 'no-delete-other-windows t)
             (setf (alist-get frame my/sb--bars) bar)
             (my/sb-refresh frame)))
@@ -3079,8 +3082,22 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))
 ;; The initial TTY frame is not laid out yet inside `window-setup-hook',
 ;; so give the frame a moment to settle before splitting it.
+(defun my/sb--terminal-mouse ()
+  "Re-arm terminal mouse reporting once the terminal is really up."
+  (unless (display-graphic-p)
+    (when (and (fboundp 'xterm-mouse-mode) xterm-mouse-mode)
+      (xterm-mouse-mode -1)
+      (xterm-mouse-mode 1))
+    ;; Some terminals keep the 1006 (SGR) mouse mode on even when Emacs
+    ;; thinks it uses the old protocol; without this the reports show up
+    ;; as literal "^[[<0;12;5M" text.
+    (when (fboundp 'xterm-mouse-translate-extended)
+      (define-key input-decode-map "\e[<" #'xterm-mouse-translate-extended))))
+
 (add-hook 'window-setup-hook
-          (lambda () (run-with-idle-timer 0.1 nil #'my/sb-enable)))
+          (lambda ()
+            (my/sb--terminal-mouse)
+            (run-with-idle-timer 0.1 nil #'my/sb-enable)))
 (add-hook 'after-make-frame-functions #'my/sb-enable)
 
 ;;; --- 一次性安装语言包 ------------------------------------------------
