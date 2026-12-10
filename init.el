@@ -2780,11 +2780,19 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 
 (my/apply-palette)
 
-;;; --- GUI frames: terminal look ----------------------------------------
-;; Transparency is done by picom (see ~/.config/picom/picom.conf), which
-;; applies the same 80% window opacity as to xterm.  Emacs only has to stop
-;; painting a white background, so give every GUI frame a black one.
-(add-to-list 'default-frame-alist '(background-color . "#000000"))
+;;; --- frame colours: black with a compositor, dark grey without ---------
+(defun my/compositor-running-p ()
+  "Non-nil when picom is running, so frame transparency actually works."
+  (and (getenv "DISPLAY")
+       (executable-find "picom")
+       (eq 0 (ignore-errors
+               (call-process "pgrep" nil nil nil "-x" "picom")))))
+
+;; With picom the frame is 80% opaque black; without it nothing can be see
+;; through, so use a dark grey that looks intentional on its own.
+(add-to-list 'default-frame-alist
+             (cons 'background-color
+                   (if (my/compositor-running-p) "#000000" "#2A2A2A")))
 (add-to-list 'default-frame-alist '(foreground-color . "#FFFFFF"))
 
 ;; No menu bar, no tool bar: they are GUI-only clutter.
@@ -2852,6 +2860,9 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 
 (defvar my/sb--bars nil
   "Alist of (FRAME . BAR-WINDOW).")
+
+(defvar my/sb--disabled nil
+  "Non-nil when the user turned the bar off with `my/sb-disable'.")
 
 (defvar-local my/sb--state nil
   "State already rendered in this bar buffer.")
@@ -2923,8 +2934,11 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
           (my/sb--render bar main))))))
 
 (defun my/sb--quiet-refresh ()
-  "Refresh the bar only when one exists."
-  (when my/sb--bars (my/sb-refresh)))
+  "Refresh the bar, recreating it if it was deleted by accident."
+  (unless my/sb--disabled
+    (when (not (window-live-p (cdr (assq (selected-frame) my/sb--bars))))
+      (my/sb-enable))
+    (my/sb-refresh)))
 
 (defun my/sb--on-scroll (window _start)
   (my/sb-refresh (window-frame window)))
@@ -2948,24 +2962,30 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (defun my/sb-drag (event)
   "Drag the scroll bar thumb."
   (interactive "@e")
-  (let ((frame (window-frame (posn-window (event-start event)))))
+  (let ((frame (window-frame (posn-window (event-start event))))
+        (done nil))
     (my/sb--goto-row frame (my/sb--row event))
-    (let ((done nil))
-      (track-mouse
-        (while (not done)
-          (let ((ev (read-event)))
-            (cond ((mouse-movement-p ev)
-                   (my/sb--goto-row frame (my/sb--row ev)))
-                  ((memq (car-safe ev) '(mouse-1 mouse-2 mouse-3))
-                   (setq done t))
-                  ((eq ev ?\C-g) (setq done t)))))))))
+    (track-mouse
+      (while (not done)
+        (let ((ev (read-event)))
+          (cond ((mouse-movement-p ev)
+                 (my/sb--goto-row frame (my/sb--row ev)))
+                ((memq (car-safe ev) '(mouse-1 mouse-2 mouse-3))
+                 (setq done t))
+                ((eq ev ?\C-g)
+                 (setq done t))))))
+    ;; Pressing on the bar selects its window; hand focus back to the text.
+    (let ((main (my/sb--main-window frame)))
+      (when (window-live-p main)
+        (select-window main)))))
 
 (defun my/sb-enable (&optional frame)
   "Create the character scroll bar in FRAME."
   (interactive)
-  (setq frame (or frame (selected-frame)))
-  (when (and (display-graphic-p frame)
-             (not (assq frame my/sb--bars)))
+  (setq frame (or frame (selected-frame))
+        my/sb--disabled nil)
+  (when (and (frame-live-p frame)
+             (not (window-live-p (cdr (assq frame my/sb--bars)))))
     (condition-case err
         ;; SIZE is the width the left window keeps, so ask for (total - 2)
         ;; columns and the bar itself gets the last two.
@@ -2986,7 +3006,8 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (defun my/sb-disable (&optional frame)
   "Remove the character scroll bar from FRAME."
   (interactive)
-  (setq frame (or frame (selected-frame)))
+  (setq frame (or frame (selected-frame))
+        my/sb--disabled t)
   (let ((bar (cdr (assq frame my/sb--bars))))
     (when (window-live-p bar) (ignore-errors (delete-window bar))))
   (setq my/sb--bars (assq-delete-all frame my/sb--bars)))
@@ -2999,7 +3020,10 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
       window-divider-default-places 'right-only)
 (when (fboundp 'window-divider-mode) (window-divider-mode 1))
 (when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))
-(add-hook 'window-setup-hook #'my/sb-enable)
+;; The initial TTY frame is not laid out yet inside `window-setup-hook',
+;; so give the frame a moment to settle before splitting it.
+(add-hook 'window-setup-hook
+          (lambda () (run-with-idle-timer 0.1 nil #'my/sb-enable)))
 (add-hook 'after-make-frame-functions #'my/sb-enable)
 
 ;;; --- 一次性安装语言包 ------------------------------------------------
