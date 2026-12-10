@@ -24,6 +24,10 @@
 (push '(menu-bar-lines . 0) default-frame-alist)
 (push '(tool-bar-lines . 0) default-frame-alist)
 
+;; Same family and size as the terminal: ~/.Xresources has
+;; XTerm*faceName: Monospace:style=Bold and XTerm*faceSize: 9.
+(add-to-list 'default-frame-alist '(font . "Monospace-9"))
+
 ;;; --- generated files live in ~/.cache/emacs --------------------------
 ;; So ~/.emacs.d holds nothing but the configuration itself.
 (defvar my/cache-dir
