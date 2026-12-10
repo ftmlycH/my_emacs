@@ -2773,19 +2773,22 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 (menu-bar-mode -1)
 (tool-bar-mode -1)
 
+(defvar my/lisp-modes
+  '(lisp-data-mode lisp-mode emacs-lisp-mode lisp-interaction-mode
+    scheme-mode racket-mode clojure-mode clojure-ts-mode
+    fennel-mode hy-mode lfe-mode ielm-mode)
+  "Every Lisp dialect.  Anything deriving from one of these gets rainbow
+delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
+
 (defun my/lisp-rainbow ()
-  "Give each nested Lisp delimiter its own color."
-  (when (and (fboundp 'rainbow-delimiters-mode)
+  "Turn on rainbow delimiters in any Lisp buffer."
+  (when (and (apply #'derived-mode-p my/lisp-modes)
+             (fboundp 'rainbow-delimiters-mode)
+             (not (bound-and-true-p rainbow-delimiters-mode))
              (< (buffer-size) 150000))
     (rainbow-delimiters-mode 1)))
-(dolist (hook '(lisp-data-mode-hook
-                scheme-mode-hook
-                racket-mode-hook
-                clojure-mode-hook
-                fennel-mode-hook
-                hy-mode-hook
-                lfe-mode-hook))
-  (add-hook hook #'my/lisp-rainbow))
+
+(add-hook 'after-change-major-mode-hook #'my/lisp-rainbow)
 
 (defconst my/lisp-rainbow-colors
   '("#7799CC" "#BB9955" "#AA4477" "#779977"))
@@ -3041,9 +3044,10 @@ AMPL when .mod looks like a model, otherwise Modula-2."
   (my/help-key "M-x font-lock-mode" "关掉高亮。再执行一次就重新打开")
   (my/help-key "C-h m" "看当前语言还提供了哪些命令")
   (insert "\n文件大约超过四十万个字符时，会自动少做一些上色，避免打开和滚动卡住。\n")
-  (insert "Lisp、Scheme、Racket、Clojure、Fennel、Hy 的括号按嵌套分层上色。\n")
-  (insert "一层一个颜色，顺序是粉、橙、黄、绿、蓝、靛、紫，然后循环。\n")
-  (insert "对不上的括号是纯红 #FF0000。\n")
+  (insert "Lisp 系的括号按嵌套分层上色，包括 elisp、Scheme、Racket、Clojure、Fennel、Hy。\n")
+  (insert (format "一层一个颜色，顺序是 %s，然后循环。\n"
+                  (mapconcat #'identity my/lisp-rainbow-colors " ")))
+  (insert "对不上的括号是纯红。\n")
   (insert "有的扩展名几种语言都在用，会先看文件内容再决定，例如 .m、.h、.v。\n")
 
   (my/help-heading "颜色")
