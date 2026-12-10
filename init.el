@@ -2806,10 +2806,17 @@ AMPL when .mod looks like a model, otherwise Modula-2."
   "Every Lisp dialect.  Anything deriving from one of these gets rainbow
 delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 
+(defun my/lisp-mode-p ()
+  "Non-nil in any Lisp dialect, whether or not it derives from ours."
+  (or (apply #'derived-mode-p my/lisp-modes)
+      (string-match-p "\`\(?:emacs-\|lisp\|-lisp\|elisp\|scheme\|racket\|clojure\|fennel\|hy\|lfe\|edn\|ielm\)"
+                      (symbol-name major-mode))))
+
 (defun my/lisp-rainbow ()
   "Turn on rainbow delimiters in any Lisp buffer."
-  (when (and (apply #'derived-mode-p my/lisp-modes)
-             (fboundp 'rainbow-delimiters-mode)
+  (when (and (my/lisp-mode-p)
+             (or (fboundp 'rainbow-delimiters-mode)
+                 (require 'rainbow-delimiters nil t))
              (not (bound-and-true-p rainbow-delimiters-mode))
              (< (buffer-size) 150000))
     (rainbow-delimiters-mode 1)))
@@ -2844,18 +2851,18 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 
 ;;; --- character scroll bar ---------------------------------------------
 ;; No GUI scroll bar.  On the right of every GUI frame there is a separate
-;; two-column window: `|' is the track, and a block of `▌' marks the part of
-;; the buffer that is on screen; drag that block with the mouse.  It has its own
+;; two-column window: `|' is the track, and a block of `#' marks the part
+;; of the buffer that is on screen; drag that block with the mouse.  It has its own
 ;; buffer, so the text you edit is never touched; a window divider marks the
 ;; boundary between the two.
 (defconst my/sb-buffer-name " *scroll-bar*")
 
 (defface my/sb-track-face
-  '((t :foreground "#3C3C46" :background "#0C0C10"))
+  '((t :foreground "#4A4A5A" :background "#101014"))
   "Track of the character scroll bar.")
 
 (defface my/sb-thumb-face
-  '((t :foreground "#BB9955" :background "#0C0C10" :weight bold))
+  '((t :foreground "#D0D0D0" :background "#101014" :weight bold))
   "Thumb of the character scroll bar.")
 
 (defvar my/sb--bars nil
@@ -2890,12 +2897,17 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
     (current-buffer)))
 
 (defun my/sb--main-window (frame)
-  "Window of FRAME that the bar describes."
+  "Window of FRAME that the bar describes; never the bar itself."
   (let* ((bar (cdr (assq frame my/sb--bars)))
-         (sel (frame-selected-window frame)))
-    (if (and bar (eq sel bar))
-        (get-mru-window frame t t)
-      sel)))
+         (sel (frame-selected-window frame))
+         (win (if (and bar (eq sel bar))
+                  (get-mru-window frame t t)
+                sel)))
+    (cond ((and bar (eq win bar))
+           (car (delq bar (window-list frame 'nomini))))
+          ((and bar (eq (window-buffer win) (get-buffer my/sb-buffer-name)))
+           (car (delq bar (window-list frame 'nomini))))
+          (t win))))
 
 (defun my/sb--render (bar main)
   "Draw the bar in BAR for window MAIN."
@@ -2915,7 +2927,7 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
           (erase-buffer)
           (dotimes (i h)
             (insert (if (and (>= i top) (< i (+ top len)))
-                        (propertize "▌" 'face 'my/sb-thumb-face)
+                        (propertize "#" 'face 'my/sb-thumb-face)
                       (propertize "|" 'face 'my/sb-track-face))
                     "\n")))
         (goto-char (point-min))))))
@@ -2945,18 +2957,31 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 
 (defun my/sb--row (event)
   "Row of the bar under mouse EVENT."
-  (let* ((win (posn-window (event-start event)))
-         (y (cdr (posn-x-y (event-start event)))))
-    (max 0 (min (1- (max 1 (window-total-height win)))
-                (/ y (max 1 (frame-char-height (window-frame win))))))))
+  (let* ((start (event-start event))
+         (win (posn-window start))
+         (pt (posn-point start)))
+    (cond
+     ((and (window-live-p win) (integerp pt))
+      (with-current-buffer (window-buffer win)
+        (max 0 (1- (line-number-at-pos pt)))))
+     ((window-live-p win)
+      (let ((y (cdr (posn-x-y start))))
+        (max 0 (min (1- (max 1 (window-total-height win)))
+                    (/ y (max 1 (frame-char-height (window-frame win))))))))
+     (t 0))))
 
 (defun my/sb--goto-row (frame row)
   "Scroll FRAME's window so that the thumb sits at ROW."
   (let* ((main (my/sb--main-window frame))
          (h (max 1 (window-total-height main)))
          (total (max 1 (buffer-size (window-buffer main))))
-         (frac (max 0.0 (min 1.0 (/ (float row) (max 1 (1- h)))))))
-    (set-window-start main (+ (point-min) (round (* frac total))) t)
+         (frac (max 0.0 (min 1.0 (/ (float row) (max 1 (1- h))))))
+         (pos (+ (point-min) (round (* frac total)))))
+    (when (window-live-p main)
+      ;; Move point with the view: redisplay would otherwise scroll back
+      ;; to a point that is no longer visible.
+      (set-window-point main (max (point-min) (min (point-max) pos)))
+      (set-window-start main pos))
     (my/sb-refresh frame)))
 
 (defun my/sb-drag (event)
@@ -2995,6 +3020,10 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
                          (split-window root (- total 2) 'right))))
           (when (window-live-p bar)
             (set-window-buffer bar (my/sb--bar-buffer))
+            ;; No fringes or margins: in a two-column window they would eat all
+            ;; the text width (clicks land on the fringe and never reach us).
+            (set-window-fringes bar 0 0 t)
+            (set-window-margins bar 0 0)
             (set-window-parameter bar 'window-side 'right)
             (set-window-parameter bar 'window-slot 99)
             (set-window-parameter bar 'no-other-window t)
