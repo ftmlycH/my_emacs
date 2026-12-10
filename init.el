@@ -2915,8 +2915,9 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
          (total (max 1 (buffer-size (window-buffer main))))
          (start (max 0 (- (window-start main) (point-min))))
          (end (max 1 (min total (- (window-end main t) (point-min)))))
-         (visible (max 1 (- end start)))
-         (len (max 1 (min h (round (* h (/ (float visible) total))))))
+         ;; One `#' marks the position; the size of the visible part is not
+         ;; shown, which keeps the bar readable at any file size.
+         (len 1)
          (top (max 0 (min (- h len)
                           (round (* (- h len) (/ (float start) total))))))
          (state (list (window-buffer main) start end h)))
