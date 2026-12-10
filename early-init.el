@@ -18,6 +18,12 @@
 (setq xterm-extra-capabilities '(modifyOtherKeys)
       inhibit-default-init t)
 
+;;; --- GUI chrome ------------------------------------------------------
+;; No menu bar, no tool bar.  Set here so the first GUI frame never shows
+;; them even for a moment.
+(push '(menu-bar-lines . 0) default-frame-alist)
+(push '(tool-bar-lines . 0) default-frame-alist)
+
 ;;; --- generated files live in ~/.cache/emacs --------------------------
 ;; So ~/.emacs.d holds nothing but the configuration itself.
 (defvar my/cache-dir

@@ -2769,6 +2769,10 @@ AMPL when .mod looks like a model, otherwise Modula-2."
 (add-to-list 'default-frame-alist '(background-color . "#000000"))
 (add-to-list 'default-frame-alist '(foreground-color . "#FFFFFF"))
 
+;; No menu bar, no tool bar: they are GUI-only clutter.
+(menu-bar-mode -1)
+(tool-bar-mode -1)
+
 (defun my/lisp-rainbow ()
   "Give each nested Lisp delimiter its own color."
   (when (and (fboundp 'rainbow-delimiters-mode)
