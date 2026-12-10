@@ -2871,6 +2871,12 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (defvar my/sb--disabled nil
   "Non-nil when the user turned the bar off with `my/sb-disable'.")
 
+(defvar-local my/sb--line-count nil
+  "Cached number of lines of the buffer the bar scrolls.")
+
+(defvar-local my/sb--line-tick nil
+  "`buffer-chars-modified-tick' when `my/sb--line-count' was computed.")
+
 (defvar-local my/sb--state nil
   "State already rendered in this bar buffer.")
 
@@ -2878,6 +2884,9 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (let ((map (make-sparse-keymap)))
     (set-keymap-parent map special-mode-map)
     (define-key map [down-mouse-1] #'my/sb-drag)
+    (define-key map (kbd "q") (lambda ()
+                                (interactive)
+                                (select-window (my/sb--main-window (selected-frame)))))
     map)
   "Mouse map of the character scroll bar.")
 
@@ -2908,6 +2917,15 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
           ((and bar (eq (window-buffer win) (get-buffer my/sb-buffer-name)))
            (car (delq bar (window-list frame 'nomini))))
           (t win))))
+
+(defun my/sb--lines (buffer)
+  "Number of lines in BUFFER, cached per modification."
+  (with-current-buffer buffer
+    (unless (and my/sb--line-count
+                 (eq my/sb--line-tick (buffer-chars-modified-tick)))
+      (setq my/sb--line-count (line-number-at-pos (point-max))
+            my/sb--line-tick (buffer-chars-modified-tick)))
+    my/sb--line-count))
 
 (defun my/sb--render (bar main)
   "Draw the bar in BAR for window MAIN."
@@ -2972,17 +2990,19 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
      (t 0))))
 
 (defun my/sb--goto-row (frame row)
-  "Scroll FRAME's window so that the thumb sits at ROW."
+  "Move FRAME's window to the line the bar's ROW points at."
   (let* ((main (my/sb--main-window frame))
          (h (max 1 (window-total-height main)))
-         (total (max 1 (buffer-size (window-buffer main))))
+         (buf (window-buffer main))
+         (lines (max 1 (my/sb--lines buf)))
          (frac (max 0.0 (min 1.0 (/ (float row) (max 1 (1- h))))))
-         (pos (+ (point-min) (round (* frac total)))))
+         (line (min (1- lines) (round (* frac (1- lines))))))
     (when (window-live-p main)
-      ;; Move point with the view: redisplay would otherwise scroll back
-      ;; to a point that is no longer visible.
-      (set-window-point main (max (point-min) (min (point-max) pos)))
-      (set-window-start main pos))
+      (with-selected-window main
+        (goto-char (point-min))
+        (forward-line line)
+        (set-window-start main (line-beginning-position))
+        (set-window-point main (point))))
     (my/sb-refresh frame)))
 
 (defun my/sb-drag (event)
@@ -3027,7 +3047,6 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
             (set-window-margins bar 0 0)
             (set-window-parameter bar 'window-side 'right)
             (set-window-parameter bar 'window-slot 99)
-            (set-window-parameter bar 'no-other-window t)
             (set-window-parameter bar 'no-delete-other-windows t)
             (setf (alist-get frame my/sb--bars) bar)
             (my/sb-refresh frame)))
@@ -3041,6 +3060,14 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (let ((bar (cdr (assq frame my/sb--bars))))
     (when (window-live-p bar) (ignore-errors (delete-window bar))))
   (setq my/sb--bars (assq-delete-all frame my/sb--bars)))
+
+(defun my/sb--keep-window (orig &rest args)
+  "Refuse to delete the bar window."
+  (let ((win (or (car args) (selected-window))))
+    (if (eq win (cdr (assq (window-frame win) my/sb--bars)))
+        (user-error "滚动条窗口不能关闭")
+      (apply orig args))))
+(advice-add 'delete-window :around #'my/sb--keep-window)
 
 (add-hook 'window-scroll-functions #'my/sb--on-scroll)
 (add-hook 'window-buffer-change-functions #'my/sb-refresh)
