@@ -2834,6 +2834,174 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (with-eval-after-load 'rainbow-delimiters
     (my/lisp-rainbow-apply)))
 
+;;; --- character scroll bar ---------------------------------------------
+;; No GUI scroll bar.  On the right of every GUI frame there is a separate
+;; one-column window: `|' is the track, `#' is the visible part of the
+;; buffer, and the `#' block can be dragged with the mouse.  It has its own
+;; buffer, so the text you edit is never touched; a window divider marks the
+;; boundary between the two.
+(defconst my/sb-buffer-name " *scroll-bar*")
+
+(defface my/sb-track-face
+  '((t :foreground "#3C3C46" :background "#0C0C10"))
+  "Track of the character scroll bar.")
+
+(defface my/sb-thumb-face
+  '((t :foreground "#BB9955" :background "#0C0C10" :weight bold))
+  "Thumb of the character scroll bar.")
+
+(defvar my/sb--bars nil
+  "Alist of (FRAME . BAR-WINDOW).")
+
+(defvar-local my/sb--state nil
+  "State already rendered in this bar buffer.")
+
+(defvar my/sb-mode-map
+  (let ((map (make-sparse-keymap)))
+    (set-keymap-parent map special-mode-map)
+    (define-key map [down-mouse-1] #'my/sb-drag)
+    map)
+  "Mouse map of the character scroll bar.")
+
+(define-derived-mode my/sb-mode special-mode " scroll"
+  "Mode of the character scroll bar buffer."
+  (setq-local cursor-type nil
+              truncate-lines t
+              mode-line-format nil
+              header-line-format nil
+              window-size-fixed 'width
+              buffer-read-only t)
+  (use-local-map my/sb-mode-map))
+
+(defun my/sb--bar-buffer ()
+  (with-current-buffer (get-buffer-create my/sb-buffer-name)
+    (unless (derived-mode-p 'my/sb-mode) (my/sb-mode))
+    (current-buffer)))
+
+(defun my/sb--main-window (frame)
+  "Window of FRAME that the bar describes."
+  (let* ((bar (cdr (assq frame my/sb--bars)))
+         (sel (frame-selected-window frame)))
+    (if (and bar (eq sel bar))
+        (get-mru-window frame t t)
+      sel)))
+
+(defun my/sb--render (bar main)
+  "Draw the bar in BAR for window MAIN."
+  (let* ((h (max 1 (window-total-height bar)))
+         (total (max 1 (buffer-size (window-buffer main))))
+         (start (max 0 (- (window-start main) (point-min))))
+         (end (max 1 (min total (- (window-end main t) (point-min)))))
+         (visible (max 1 (- end start)))
+         (len (max 1 (min h (round (* h (/ (float visible) total))))))
+         (top (max 0 (min (- h len)
+                          (round (* (- h len) (/ (float start) total))))))
+         (state (list (window-buffer main) start end h)))
+    (with-current-buffer (window-buffer bar)
+      (unless (equal state my/sb--state)
+        (setq my/sb--state state)
+        (let ((inhibit-read-only t))
+          (erase-buffer)
+          (dotimes (i h)
+            (insert (if (and (>= i top) (< i (+ top len)))
+                        (propertize "#" 'face 'my/sb-thumb-face)
+                      (propertize "|" 'face 'my/sb-track-face))
+                    "\n")))
+        (goto-char (point-min))))))
+
+(defun my/sb-refresh (&optional frame)
+  "Redraw the bar of FRAME for its selected window."
+  (interactive)
+  (let* ((frame (or frame (selected-frame)))
+         (bar (cdr (assq frame my/sb--bars))))
+    (when (and (window-live-p bar) (frame-live-p frame))
+      (let ((main (my/sb--main-window frame)))
+        (when (and (window-live-p main)
+                   (not (eq main bar))
+                   (not (eq (window-buffer main)
+                            (get-buffer my/sb-buffer-name))))
+          (my/sb--render bar main))))))
+
+(defun my/sb--quiet-refresh ()
+  "Refresh the bar only when one exists."
+  (when my/sb--bars (my/sb-refresh)))
+
+(defun my/sb--on-scroll (window _start)
+  (my/sb-refresh (window-frame window)))
+
+(defun my/sb--row (event)
+  "Row of the bar under mouse EVENT."
+  (let* ((win (posn-window (event-start event)))
+         (y (cdr (posn-x-y (event-start event)))))
+    (max 0 (min (1- (max 1 (window-total-height win)))
+                (/ y (max 1 (frame-char-height (window-frame win))))))))
+
+(defun my/sb--goto-row (frame row)
+  "Scroll FRAME's window so that the thumb sits at ROW."
+  (let* ((main (my/sb--main-window frame))
+         (h (max 1 (window-total-height main)))
+         (total (max 1 (buffer-size (window-buffer main))))
+         (frac (max 0.0 (min 1.0 (/ (float row) (max 1 (1- h)))))))
+    (set-window-start main (+ (point-min) (round (* frac total))) t)
+    (my/sb-refresh frame)))
+
+(defun my/sb-drag (event)
+  "Drag the scroll bar thumb."
+  (interactive "@e")
+  (let ((frame (window-frame (posn-window (event-start event)))))
+    (my/sb--goto-row frame (my/sb--row event))
+    (let ((done nil))
+      (track-mouse
+        (while (not done)
+          (let ((ev (read-event)))
+            (cond ((mouse-movement-p ev)
+                   (my/sb--goto-row frame (my/sb--row ev)))
+                  ((memq (car-safe ev) '(mouse-1 mouse-2 mouse-3))
+                   (setq done t))
+                  ((eq ev ?\C-g) (setq done t)))))))))
+
+(defun my/sb-enable (&optional frame)
+  "Create the character scroll bar in FRAME."
+  (interactive)
+  (setq frame (or frame (selected-frame)))
+  (when (and (display-graphic-p frame)
+             (not (assq frame my/sb--bars)))
+    (condition-case err
+        ;; SIZE is the width the left window keeps, so ask for (total - 2)
+        ;; columns and the bar itself gets the last two.
+        (let* ((root (frame-root-window frame))
+               (total (window-total-width root))
+               (bar (and (> total 30)
+                         (split-window root (- total 2) 'right))))
+          (when (window-live-p bar)
+            (set-window-buffer bar (my/sb--bar-buffer))
+            (set-window-parameter bar 'window-side 'right)
+            (set-window-parameter bar 'window-slot 99)
+            (set-window-parameter bar 'no-other-window t)
+            (set-window-parameter bar 'no-delete-other-windows t)
+            (setf (alist-get frame my/sb--bars) bar)
+            (my/sb-refresh frame)))
+      (error (message "scroll bar: %s" (error-message-string err))))))
+
+(defun my/sb-disable (&optional frame)
+  "Remove the character scroll bar from FRAME."
+  (interactive)
+  (setq frame (or frame (selected-frame)))
+  (let ((bar (cdr (assq frame my/sb--bars))))
+    (when (window-live-p bar) (ignore-errors (delete-window bar))))
+  (setq my/sb--bars (assq-delete-all frame my/sb--bars)))
+
+(add-hook 'window-scroll-functions #'my/sb--on-scroll)
+(add-hook 'window-buffer-change-functions #'my/sb-refresh)
+(add-hook 'window-size-change-functions #'my/sb-refresh)
+(add-hook 'post-command-hook #'my/sb--quiet-refresh)
+(setq window-divider-default-right-width 1
+      window-divider-default-places 'right-only)
+(when (fboundp 'window-divider-mode) (window-divider-mode 1))
+(when (fboundp 'scroll-bar-mode) (scroll-bar-mode -1))
+(add-hook 'window-setup-hook #'my/sb-enable)
+(add-hook 'after-make-frame-functions #'my/sb-enable)
+
 ;;; --- 一次性安装语言包 ------------------------------------------------
 ;; 换机器或 elpa/ 丢了时：
 ;;   emacs -nw --batch -l ~/.emacs.d/init.el --eval '(my/install-packages)'
