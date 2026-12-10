@@ -43,6 +43,7 @@
 ;;; --- highlighting stays on the visible text ---
 (setq jit-lock-chunk-size 2000
       jit-lock-context-time 0.4
+      fast-but-imprecise-scrolling t   ; scrolling: skip exact fontification
       bidi-inhibit-bpa t)
 (setq-default bidi-paragraph-direction 'left-to-right)
 (global-font-lock-mode 1)
@@ -117,13 +118,24 @@
          (face-attribute (car face) :foreground nil 'default))
         (t nil)))
 
+(defvar my/kept-face-cache (make-hash-table :test 'eq :size 300)
+  "Memo for `my/kept-face-p': a face name never changes, so this is safe.")
+
 (defun my/kept-face-p (face)
   "Non-nil when FACE is a string, comment, or doc color that must stay."
-  (let ((name (cond ((symbolp face) (symbol-name face))
-                    ((and (consp face) (symbolp (car face))) (symbol-name (car face)))
-                    (t ""))))
-    (and (not (string-match-p "operator\\|-op\\'" name))
-         (string-match-p "string\\|comment\\|\\bdoc\\b\\|regexp" name))))
+  (let ((sym (cond ((symbolp face) face)
+                   ((and (consp face) (symbolp (car face))) (car face))
+                   (t nil))))
+    (when sym
+      (let ((hit (gethash sym my/kept-face-cache 'miss)))
+        (if (not (eq hit 'miss))
+            hit
+          (let ((name (symbol-name sym)))
+            (puthash sym
+                     (and (not (string-match-p "operator\\|-op\\'" name))
+                          (string-match-p "string\\|comment\\|\\bdoc\\b\\|regexp"
+                                          name))
+                     my/kept-face-cache)))))))
 
 (defun my/bare-face-p (face)
   "Non-nil when FACE is missing, a variable, or still plain text."
@@ -140,8 +152,9 @@
 
 (defun my/syntax-protected-p (pos)
   "Non-nil when POS is inside a string or a comment.
-Reads syntax already computed for this pass, and does not
-start another fontification."
+Keeps the parse state between calls of one fontification pass, so it is
+linear over the region; `syntax-ppss' cannot be used here because it may
+trigger syntax-propertize and recurse back into font-lock."
   (save-excursion
     (save-match-data
       (let ((syntax-propertize-function nil)
@@ -331,7 +344,12 @@ FOLD means the mode matches keywords in either case, so ALL_CAPS is not safe."
                  (not (eq major-mode 'fundamental-mode))
                  (not (derived-mode-p 'special-mode))
                  (not (bound-and-true-p so-long-minor-mode))
-                 (< (buffer-size) 400000)
+                 ;; Speed: treesit modes already color everything, and for
+                 ;; big files the extra per-token pass costs more than the
+                 ;; color it adds.
+                 (< (buffer-size) 100000)
+                 (null (and (fboundp 'treesit-parser-list)
+                            (treesit-parser-list)))
                  (or font-lock-defaults (derived-mode-p 'prog-mode)))
         (setq my/rich-filled t)
         ;; A few ESS dialects build keywords from an unset variable.
