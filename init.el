@@ -2836,8 +2836,8 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 
 ;;; --- character scroll bar ---------------------------------------------
 ;; No GUI scroll bar.  On the right of every GUI frame there is a separate
-;; one-column window: `|' is the track, `#' is the visible part of the
-;; buffer, and the `#' block can be dragged with the mouse.  It has its own
+;; two-column window: `|' is the track, and a block of `▌' marks the part of
+;; the buffer that is on screen; drag that block with the mouse.  It has its own
 ;; buffer, so the text you edit is never touched; a window divider marks the
 ;; boundary between the two.
 (defconst my/sb-buffer-name " *scroll-bar*")
@@ -2904,7 +2904,7 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
           (erase-buffer)
           (dotimes (i h)
             (insert (if (and (>= i top) (< i (+ top len)))
-                        (propertize "#" 'face 'my/sb-thumb-face)
+                        (propertize "▌" 'face 'my/sb-thumb-face)
                       (propertize "|" 'face 'my/sb-track-face))
                     "\n")))
         (goto-char (point-min))))))
