@@ -53,6 +53,18 @@
               display-line-numbers-grow-only t)
 (global-display-line-numbers-mode 1)
 
+;; Terminal buffers are not source code: line numbers only take space away.
+;; This has to run from `after-change-major-mode-hook', because the global
+;; line-number mode switches itself back on there, after `term-mode-hook'.
+(defun my/terminal-no-line-numbers ()
+  "Turn line numbers off in terminal, shell and REPL buffers."
+  (when (and (derived-mode-p 'term-mode 'vterm-mode 'shell-mode
+                             'eshell-mode 'comint-mode)
+             (bound-and-true-p display-line-numbers-mode))
+    (display-line-numbers-mode -1)))
+
+(add-hook 'after-change-major-mode-hook #'my/terminal-no-line-numbers 'append)
+
 ;;; --- the window moves one line at a time ---
 (setq scroll-conservatively 101
       scroll-margin 0
