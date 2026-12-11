@@ -6,3 +6,9 @@ elpa/
 tree-sitter/
 eln-cache/
 *.lofter-backup
+
+# 生成物与本地插件副本
+/emacs-lofter/
+/lofter/
+package-quickstart.el
+package-quickstart.elc

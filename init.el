@@ -67,6 +67,12 @@
       mouse-wheel-progressive-speed t
       mouse-wheel-follow-mouse t)
 (xterm-mouse-mode 1)
+
+;;; --- no beeping, ever ---
+;; `ring-bell-function' covers both the audible bell and the visible bell,
+;; and on a terminal it also stops Emacs from writing BEL to the tty.
+(setq ring-bell-function #'ignore
+      visible-bell nil)
 (when (fboundp 'global-so-long-mode)
   (setq so-long-threshold 400000)
   (global-so-long-mode 1))
