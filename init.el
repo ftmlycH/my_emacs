@@ -3151,12 +3151,3 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (add-hook 'emacs-startup-hook
           (lambda ()
             (message "C-h z 打开中文说明")))
-
-;;; LOFTER client (local development, added for testing)
-;; Only when the checkout is there; a missing one must not break startup
-;; or byte-compiling this file.
-(let ((dir "/home/ftmlyc_files/projects/emacs-lofter"))
-  (when (file-directory-p dir)
-    (add-to-list 'load-path dir)
-    (require 'lofter nil t)))
-;;; End LOFTER client
