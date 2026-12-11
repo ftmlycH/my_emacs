@@ -5,3 +5,4 @@
 elpa/
 tree-sitter/
 eln-cache/
+*.lofter-backup
