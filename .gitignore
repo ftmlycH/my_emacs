@@ -4,3 +4,4 @@
 # 包与语法库：运行必需，随仓库保存
 elpa/
 tree-sitter/
+eln-cache/

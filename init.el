@@ -59,11 +59,12 @@
       scroll-preserve-screen-position t
       auto-window-vscroll nil
       mouse-wheel-scroll-amount
-      '(1 ((shift) . hscroll)
+      '(5 ((shift) . 1)
           ((meta) . nil)
           ((control meta) . global-text-scale)
           ((control) . text-scale))
-      mouse-wheel-progressive-speed nil
+      ;; Standard Emacs feel: a flick scrolls further than a slow turn.
+      mouse-wheel-progressive-speed t
       mouse-wheel-follow-mouse t)
 (xterm-mouse-mode 1)
 (when (fboundp 'global-so-long-mode)
@@ -3035,6 +3036,9 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (my/help-key "M-f / M-b" "下一个词 / 上一个词")
   (my/help-key "M-< / M->" "文件开头 / 文件结尾")
   (my/help-key "C-v / M-v" "下一屏 / 上一屏")
+  (my/help-key "PgDn / PgUp" "同上，翻一屏")
+  (my/help-key "C-M-v" "滚动另一个窗口，光标不动")
+  (my/help-key "C-u 6 C-v" "往下滚 6 行。数字想要多少就写多少")
   (my/help-key "C-l" "把当前行滚到屏幕中间")
   (my/help-key "M-g g" "跳到某一行。接着输入行号，回车")
   (my/help-key "C-SPC" "从这里开始选。再移动光标，选区就出来了")
@@ -3066,6 +3070,9 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
   (my/help-key "C-x o" "换到另一个窗口")
   (my/help-key "C-x 1" "只留下当前窗口")
   (my/help-key "C-x 0" "关掉当前这个窗口。里面的文件仍然开着")
+  (my/help-key "C-x ^" "把当前窗口加高一行。前面加数字就加几行")
+  (my/help-key "C-x }" "把当前窗口加宽一列。C-x { 是减")
+  (my/help-key "C-x +" "所有窗口平分大小")
   (insert "\n关掉窗口不会关掉文件。关文件用 C-x k。\n")
 
   (my/help-heading "高亮")
@@ -3144,3 +3151,12 @@ delimiters, which is why elisp (a child of `lisp-data-mode') is covered.")
 (add-hook 'emacs-startup-hook
           (lambda ()
             (message "C-h z 打开中文说明")))
+
+;;; LOFTER client (local development, added for testing)
+;; Only when the checkout is there; a missing one must not break startup
+;; or byte-compiling this file.
+(let ((dir "/home/ftmlyc_files/projects/emacs-lofter"))
+  (when (file-directory-p dir)
+    (add-to-list 'load-path dir)
+    (require 'lofter nil t)))
+;;; End LOFTER client
